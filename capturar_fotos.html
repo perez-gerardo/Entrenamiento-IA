@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📸 Capturador de Fotos - Gerardo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            max-width: 900px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .camera-section {
+            position: relative;
+            background: #000;
+            border-radius: 15px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        #video {
+            width: 100%;
+            display: block;
+            border-radius: 15px;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        #startBtn {
+            background: #667eea;
+            color: white;
+        }
+
+        #startBtn:hover {
+            background: #5568d3;
+        }
+
+        #captureBtn {
+            background: #48bb78;
+            color: white;
+        }
+
+        #captureBtn:hover {
+            background: #38a169;
+        }
+
+        #captureBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        #downloadAllBtn {
+            background: #f6ad55;
+            color: white;
+        }
+
+        #downloadAllBtn:hover {
+            background: #ed8936;
+        }
+
+        #downloadAllBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .stats {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            gap: 15px;
+        }
+
+        .stat-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            flex: 1;
+        }
+
+        .stat-number {
+            font-size: 2.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 10px;
+            background: #f7fafc;
+            border-radius: 10px;
+        }
+
+        .preview-item {
+            position: relative;
+            aspect-ratio: 1;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .preview-item:hover {
+            transform: scale(1.05);
+        }
+
+        .preview-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .preview-item .delete-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background: #f56565;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 25px;
+            height: 25px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8em;
+            padding: 0;
+        }
+
+        .instructions {
+            background: #edf2f7;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+
+        .instructions h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .instructions ul {
+            margin-left: 20px;
+            color: #4a5568;
+        }
+
+        .instructions li {
+            margin-bottom: 5px;
+        }
+
+        .flash {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.1s;
+            z-index: 9999;
+        }
+
+        .flash.active {
+            opacity: 0.8;
+        }
+
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="flash" id="flash"></div>
+    
+    <div class="container">
+        <h1>📸 Capturador de Fotos</h1>
+        <p class="subtitle">Herramienta para recolectar fotos de entrenamiento</p>
+
+        <div class="stats">
+            <div class="stat-card">
+                <div class="stat-number" id="photoCount">0</div>
+                <div class="stat-label">Fotos Capturadas</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-number" id="targetCount">30-50</div>
+                <div class="stat-label">Objetivo</div>
+            </div>
+        </div>
+
+        <div class="camera-section">
+            <video id="video" autoplay playsinline></video>
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="controls">
+            <button id="startBtn">
+                <span>🎥</span>
+                <span>Iniciar Cámara</span>
+            </button>
+            <button id="captureBtn" disabled>
+                <span>📸</span>
+                <span>Capturar Foto</span>
+            </button>
+            <button id="downloadAllBtn" disabled>
+                <span>💾</span>
+                <span>Descargar Todas</span>
+            </button>
+        </div>
+
+        <div class="preview-grid" id="previewGrid"></div>
+
+        <div class="instructions">
+            <h3>📋 Instrucciones:</h3>
+            <ul>
+                <li><strong>Objetivo:</strong> Captura 30-50 fotos variadas</li>
+                <li><strong>Variedad:</strong> Diferentes ángulos, expresiones, iluminación</li>
+                <li><strong>Con/sin lentes:</strong> Si usas lentes, toma fotos con y sin ellos</li>
+                <li><strong>Fondos:</strong> Cambia de ubicación para diferentes fondos</li>
+                <li><strong>Tip:</strong> Presiona ESPACIO para capturar rápidamente</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const startBtn = document.getElementById('startBtn');
+        const captureBtn = document.getElementById('captureBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const previewGrid = document.getElementById('previewGrid');
+        const photoCountEl = document.getElementById('photoCount');
+        const flash = document.getElementById('flash');
+
+        let photos = [];
+        let stream = null;
+
+        // Iniciar cámara
+        startBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { 
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 }
+                    } 
+                });
+                video.srcObject = stream;
+                captureBtn.disabled = false;
+                startBtn.textContent = '✅ Cámara Activa';
+                startBtn.style.background = '#48bb78';
+            } catch (err) {
+                alert('Error al acceder a la cámara: ' + err.message);
+            }
+        });
+
+        // Capturar foto
+        function capturePhoto() {
+            if (!stream) return;
+
+            // Flash effect
+            flash.classList.add('active');
+            setTimeout(() => flash.classList.remove('active'), 100);
+
+            // Capturar frame
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            ctx.drawImage(video, 0, 0);
+
+            // Convertir a blob
+            canvas.toBlob((blob) => {
+                const url = URL.createObjectURL(blob);
+                const timestamp = Date.now();
+                
+                photos.push({
+                    blob: blob,
+                    url: url,
+                    timestamp: timestamp,
+                    filename: `foto_${String(photos.length + 1).padStart(3, '0')}.jpg`
+                });
+
+                updateUI();
+            }, 'image/jpeg', 0.95);
+        }
+
+        captureBtn.addEventListener('click', capturePhoto);
+
+        // Atajo de teclado (ESPACIO)
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !captureBtn.disabled) {
+                e.preventDefault();
+                capturePhoto();
+            }
+        });
+
+        // Actualizar UI
+        function updateUI() {
+            photoCountEl.textContent = photos.length;
+            downloadAllBtn.disabled = photos.length === 0;
+
+            // Actualizar grid de previews
+            previewGrid.innerHTML = '';
+            photos.forEach((photo, index) => {
+                const item = document.createElement('div');
+                item.className = 'preview-item';
+                
+                const img = document.createElement('img');
+                img.src = photo.url;
+                
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.textContent = '×';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deletePhoto(index);
+                };
+
+                item.appendChild(img);
+                item.appendChild(deleteBtn);
+                
+                // Click para descargar individual
+                item.onclick = () => downloadPhoto(photo);
+                
+                previewGrid.appendChild(item);
+            });
+
+            // Scroll al final
+            previewGrid.scrollTop = previewGrid.scrollHeight;
+        }
+
+        // Eliminar foto
+        function deletePhoto(index) {
+            URL.revokeObjectURL(photos[index].url);
+            photos.splice(index, 1);
+            updateUI();
+        }
+
+        // Descargar foto individual
+        function downloadPhoto(photo) {
+            const a = document.createElement('a');
+            a.href = photo.url;
+            a.download = photo.filename;
+            a.click();
+        }
+
+        // Descargar todas las fotos
+        downloadAllBtn.addEventListener('click', () => {
+            if (photos.length === 0) return;
+
+            // Descargar una por una con delay
+            photos.forEach((photo, index) => {
+                setTimeout(() => {
+                    downloadPhoto(photo);
+                }, index * 200); // 200ms entre cada descarga
+            });
+
+            alert(`Descargando ${photos.length} fotos...`);
+        });
+
+        // Limpiar al cerrar
+        window.addEventListener('beforeunload', () => {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            photos.forEach(photo => URL.revokeObjectURL(photo.url));
+        });
+    </script>
+</body>
+</html>

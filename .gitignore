@@ -1,0 +1,48 @@
+# Archivos de Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+
+# Dataset (muy pesado para GitHub)
+dataset/
+*.h5
+*.hdf5
+
+# Archivos temporales
+*.tmp
+*.bak
+*~
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Notebooks antiguos (mantener solo el principal)
+Copia_de_*.ipynb
+*_original.*
+entrenar_modelo_mejorado_colab.ipynb
+entrenar_modelo_rapido_colab.ipynb
+transfer_learning_colab.ipynb
+transfer_learning_colab_con_dataset.ipynb
+
+# Scripts Python antiguos
+CELDA_*.py
+codigo_completo_gerardo_colab.py
+crear_estructura_dataset.py
+descargar_dataset.py
+descargar_dataset_desconocido.py
+dividir_dataset.py
+entrenar_modelo_mejorado.py
+evaluar_modelo_mejorado.py
+preparar_dataset_rapido.py
+reconocimiento_gerardo_simple_colab.py
+transfer_learning_gerardo_mejorado.py
+
+# Otros
+requirements.txt
+index_original.html
+evaluar_modelo.ipynb

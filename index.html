@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+  <title>Clasificador IA</title>
+
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet"
+    integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
+
+  <style>
+    #resultado {
+      font-weight: bold;
+      font-size: 5rem;
+      text-align: center;
+      transition: all 0.3s ease;
+    }
+
+    #resultado.perro {
+      color: #e67e22;
+    }
+
+    #resultado.gato {
+      color: #9b59b6;
+    }
+
+    #resultado.humano {
+      color: #3498db;
+    }
+
+    #resultado.gerardo {
+      color: #2ecc71;
+      font-size: 4rem;
+    }
+
+    #resultado.desconocido {
+      color: #e74c3c;
+      font-size: 4rem;
+    }
+
+    #resultado.pensando {
+      color: #95a5a6;
+      animation: pulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
+    }
+
+    #confianza {
+      font-size: 1.2rem;
+      color: #7f8c8d;
+      text-align: center;
+    }
+  </style>
+</head>
+
+<body>
+
+  <main>
+    <div class="px-4 py-2 my-2 text-center border-bottom">
+      <img class="d-block mx-auto mb-2" src="LogotipoV2-Simple.png" alt="" width="80" height="80">
+      <h1 class="display-5 fw-bold">Clasificador IA</h1>
+      <div class="col-lg-6 mx-auto">
+        <p class="lead mb-0">Clasificaci&oacute;n de im&aacute;genes (Perro, Gato o Humano) usando la c&aacute;mara web
+          utilizando Tensorflow.js</p>
+        <p class="lead mb-4">Revisa <a href="https://youtube.com/RingaTech">mi canal</a> para este y otros proyectos</p>
+      </div>
+    </div>
+
+    <div class="b-example-divider"></div>
+
+    <div class="container mt-5">
+      <div class="row">
+        <div class="col-12 col-md-4 offset-md-4 text-center">
+          <video id="video" playsinline autoplay style="width: 1px;"></video>
+          <button class="btn btn-primary mb-2" id="cambiar-camara" onclick="cambiarCamara();">Cambiar camara</button>
+          <canvas id="canvas" width="400" height="400" style="max-width: 100%;"></canvas>
+          <canvas id="otrocanvas" width="224" height="224" style="display: none"></canvas>
+          <div id="resultado">⏳ Cargando modelo...</div>
+          <div id="confianza">Espera un momento...</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="b-example-divider"></div>
+
+    <div class="bg-dark text-secondary mt-5 px-4 py-2 text-center">
+      <div class="py-5">
+        <h1 class="display-5 fw-bold text-white">Ringa Tech</h1>
+        <div class="col-lg-6 mx-auto">
+          <p class="fs-5 mb-4">Revisa <a href="https://youtube.com/RingaTech">mi canal</a> para videos de inteligencia
+            artificial, programaci&oacute;n, etc.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="b-example-divider mb-0"></div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js"
+    integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM"
+    crossorigin="anonymous"></script>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.18.0/dist/tf.min.js"></script>
+
+  <script type="text/javascript">
+
+    var tamano = 400;
+    var video = document.getElementById("video");
+    var canvas = document.getElementById("canvas");
+    var otrocanvas = document.getElementById("otrocanvas");
+    var ctx = canvas.getContext("2d");
+    var currentStream = null;
+    var facingMode = "user";
+
+    var modelo = null;
+
+    // Sistema de estabilización - guarda las últimas predicciones
+    var historialPredicciones = [];
+    var maxHistorial = 5; // Promedia las últimas 5 predicciones
+    var ultimaRespuesta = "";
+    var contadorCambios = 0; // Contador de cambios rápidos
+    var estadoPensando = false; // Estado de "pensando"
+    var tiempoUltimoCambio = Date.now(); // Tiempo del último cambio
+
+    async function cargarModelo() {
+      console.log("Cargando modelo...");
+      var elementoResultado = document.getElementById("resultado");
+      var elementoConfianza = document.getElementById("confianza");
+
+      try {
+        // Cargar modelo (sin parámetro de tiempo para evitar problemas de caché)
+        console.log("Intentando cargar model.json...");
+        console.log("TensorFlow.js version:", tf.version);
+
+        // Cargar modelo
+        modelo = await tf.loadLayersModel("model.json");
+
+        // Verificar que el modelo se cargó
+        if (!modelo) {
+          throw new Error("El modelo es null después de cargar");
+        }
+
+        // Verificar inputs
+        if (!modelo.inputs || modelo.inputs.length === 0) {
+          throw new Error("El modelo no tiene inputs definidos");
+        }
+
+        console.log("✅ Modelo cargado exitosamente");
+        console.log("📐 Input shape:", modelo.inputs[0].shape);
+        console.log("📊 Output shape:", modelo.outputs[0].shape);
+
+        // Mostrar que está listo
+        if (elementoResultado) {
+          elementoResultado.innerHTML = "✅ Modelo listo - Apunta la cámara";
+          elementoResultado.className = "";
+        }
+        if (elementoConfianza) {
+          elementoConfianza.innerHTML = "Esperando detección...";
+        }
+
+        // Iniciar predicciones
+        setTimeout(predecir, 1000);
+
+      } catch (error) {
+        console.error("❌ ERROR CRÍTICO AL CARGAR EL MODELO:", error);
+
+        if (elementoResultado) {
+          elementoResultado.innerHTML = "❌ Error: No se pudo cargar el modelo";
+          elementoResultado.className = "error";
+          elementoResultado.style.fontSize = "18px";
+        }
+
+        if (elementoConfianza) {
+          var mensajeError = error.message;
+          if (mensajeError.includes("404")) {
+            mensajeError = "No se encuentra 'model.json' (Error 404). Verifica que el archivo esté en la carpeta.";
+          } else if (mensajeError.includes("JSON")) {
+            mensajeError = "Archivo 'model.json' corrupto o inválido.";
+          } else if (mensajeError.includes("InputLayer") || mensajeError.includes("inputShape") || mensajeError.includes("batchInputShape")) {
+            mensajeError = "El modelo tiene un problema con la forma de entrada. El modelo puede estar corrupto o incompatible. Intenta reentrenar y exportar de nuevo.";
+          }
+          elementoConfianza.innerHTML = "⚠️ " + mensajeError;
+          elementoConfianza.style.color = "red";
+        }
+
+        // Mostrar alerta con instrucciones
+        var alerta = "ERROR AL CARGAR EL MODELO:\n\n" + error.message;
+        alerta += "\n\nPosibles soluciones:";
+        alerta += "\n1. Verifica que 'model.json' esté en la carpeta.";
+        alerta += "\n2. Verifica que TODOS los archivos .bin estén en la carpeta.";
+        alerta += "\n3. El modelo puede estar corrupto - reentrena en Colab.";
+        alerta += "\n4. Abre la consola (F12) para más detalles.";
+        alert(alerta);
+
+        alert("❌ ERROR AL CARGAR EL MODELO:\n\n" + error.message + "\n\n1. Verifica que 'model.json' esté en la carpeta.\n2. Verifica que los archivos .bin estén en la carpeta.\n3. Abre la consola (F12) para más detalles.");
+      }
+    }
+
+    window.onload = function () {
+      mostrarCamara();
+      cargarModelo(); // <--- IMPORTANTE: Cargar el modelo al iniciar
+    }
+
+    function mostrarCamara() {
+      var opciones = {
+        audio: false,
+        video: {
+          width: tamano, height: tamano
+        }
+      }
+
+      if (navigator.mediaDevices.getUserMedia) {
+        navigator.mediaDevices.getUserMedia(opciones)
+          .then(function (stream) {
+            currentStream = stream;
+            video.srcObject = currentStream;
+            procesarCamara();
+            predecir();
+          })
+          .catch(function (err) {
+            alert("No se pudo utilizar la camara :(");
+            console.log(err);
+            alert(err);
+          })
+      } else {
+        alert("No existe la funcion getUserMedia");
+      }
+    }
+
+    function cambiarCamara() {
+      if (currentStream) {
+        currentStream.getTracks().forEach(track => {
+          track.stop();
+        });
+      }
+
+      facingMode = facingMode == "user" ? "environment" : "user";
+
+      var opciones = {
+        audio: false,
+        video: {
+          facingMode: facingMode, width: tamano, height: tamano
+        }
+      };
+
+
+      navigator.mediaDevices.getUserMedia(opciones)
+        .then(function (stream) {
+          currentStream = stream;
+          video.srcObject = currentStream;
+        })
+        .catch(function (err) {
+          console.log("Oops, hubo un error", err);
+        })
+    }
+
+    function procesarCamara() {
+      ctx.drawImage(video, 0, 0, tamano, tamano, 0, 0, tamano, tamano);
+      setTimeout(procesarCamara, 20);
+    }
+
+    function predecir() {
+      var elementoResultado = document.getElementById("resultado");
+      var elementoConfianza = document.getElementById("confianza");
+
+      console.log("🔄 predecir() ejecutándose... modelo:", modelo ? "✅ cargado" : "❌ null");
+
+      if (!modelo || !elementoResultado) {
+        console.log("⏳ Esperando modelo o elemento...");
+        setTimeout(predecir, 1000);
+        return;
+      }
+
+      if (modelo != null) {
+        resample_single(canvas, 224, 224, otrocanvas);
+        var ctx2 = otrocanvas.getContext("2d");
+        var imgData = ctx2.getImageData(0, 0, 224, 224);
+        var arr = [];
+        var arr224 = [];
+
+        for (var p = 0; p < imgData.data.length; p += 4) {
+          var rojo = imgData.data[p] / 255;
+          var verde = imgData.data[p + 1] / 255;
+          var azul = imgData.data[p + 2] / 255;
+          arr224.push([rojo, verde, azul]);
+          if (arr224.length == 224) {
+            arr.push(arr224);
+            arr224 = [];
+          }
+        }
+
+        arr = [arr];
+        var tensor = tf.tensor4d(arr);
+        var resultado = modelo.predict(tensor).dataSync();
+
+        console.log("📊 Predicción:", resultado);
+
+        // Clases: 0=Desconocido, 1=Gerardo, 2=Vacio (si entrenamos 3)
+        // O: 0=Desconocido, 1=Gerardo (si entrenamos 2)
+
+        var respuesta;
+        var clase;
+        var confianza;
+
+        // LÓGICA MEJORADA CON UMBRAL
+        var umbralConfianza = 0.85; // 85% de seguridad requerida
+
+        if (resultado.length === 3) {
+          // Modelo de 3 clases: [Desconocido, Gerardo, Vacio]
+          var catDesconocido = resultado[0];
+          var catGerardo = resultado[1];
+          var catVacio = resultado[2];
+
+          if (catVacio > 0.6) {
+            respuesta = "👻 No hay nadie";
+            clase = "pensando";
+            confianza = Math.round(catVacio * 100);
+          } else if (catGerardo > umbralConfianza) {
+            respuesta = "👤 Gerardo";
+            clase = "gerardo";
+            confianza = Math.round(catGerardo * 100);
+          } else {
+            respuesta = "❓ Desconocido";
+            clase = "desconocido";
+            confianza = Math.round(catDesconocido * 100);
+          }
+        } else {
+          // Modelo de 2 clases: [Desconocido, Gerardo]
+          // Si la confianza de Gerardo es baja, es desconocido
+          if (resultado[1] > umbralConfianza) {
+            respuesta = "👤 Gerardo";
+            clase = "gerardo";
+            confianza = Math.round(resultado[1] * 100);
+          } else {
+            respuesta = "❓ Desconocido";
+            clase = "desconocido";
+            confianza = Math.round(resultado[0] * 100);
+          }
+        }
+
+        elementoResultado.innerHTML = respuesta;
+        elementoResultado.className = clase;
+        elementoConfianza.innerHTML = "Confianza: " + confianza + "%";
+      }
+
+      setTimeout(predecir, 200); // Más rápido para sentirlo en tiempo real
+    }
+
+    /**
+       * Hermite resize - fast image resize/resample using Hermite filter. 1 cpu version!
+       * 
+       * @param {HtmlElement} canvas
+       * @param {int} width
+       * @param {int} height
+       * @param {boolean} resize_canvas if true, canvas will be resized. Optional.
+       * Cambiado por RT, resize canvas ahora es donde se pone el chiqitillllllo
+       */
+    function resample_single(canvas, width, height, resize_canvas) {
+      var width_source = canvas.width;
+      var height_source = canvas.height;
+      width = Math.round(width);
+      height = Math.round(height);
+
+      var ratio_w = width_source / width;
+      var ratio_h = height_source / height;
+      var ratio_w_half = Math.ceil(ratio_w / 2);
+      var ratio_h_half = Math.ceil(ratio_h / 2);
+
+      var ctx = canvas.getContext("2d");
+      var ctx2 = resize_canvas.getContext("2d");
+      var img = ctx.getImageData(0, 0, width_source, height_source);
+      var img2 = ctx2.createImageData(width, height);
+      var data = img.data;
+      var data2 = img2.data;
+
+      for (var j = 0; j < height; j++) {
+        for (var i = 0; i < width; i++) {
+          var x2 = (i + j * width) * 4;
+          var weight = 0;
+          var weights = 0;
+          var weights_alpha = 0;
+          var gx_r = 0;
+          var gx_g = 0;
+          var gx_b = 0;
+          var gx_a = 0;
+          var center_y = (j + 0.5) * ratio_h;
+          var yy_start = Math.floor(j * ratio_h);
+          var yy_stop = Math.ceil((j + 1) * ratio_h);
+          for (var yy = yy_start; yy < yy_stop; yy++) {
+            var dy = Math.abs(center_y - (yy + 0.5)) / ratio_h_half;
+            var center_x = (i + 0.5) * ratio_w;
+            var w0 = dy * dy; //pre-calc part of w
+            var xx_start = Math.floor(i * ratio_w);
+            var xx_stop = Math.ceil((i + 1) * ratio_w);
+            for (var xx = xx_start; xx < xx_stop; xx++) {
+              var dx = Math.abs(center_x - (xx + 0.5)) / ratio_w_half;
+              var w = Math.sqrt(w0 + dx * dx);
+              if (w >= 1) {
+                //pixel too far
+                continue;
+              }
+              //hermite filter
+              weight = 2 * w * w * w - 3 * w * w + 1;
+              var pos_x = 4 * (xx + yy * width_source);
+              //alpha
+              gx_a += weight * data[pos_x + 3];
+              weights_alpha += weight;
+              //colors
+              if (data[pos_x + 3] < 255)
+                weight = weight * data[pos_x + 3] / 250;
+              gx_r += weight * data[pos_x];
+              gx_g += weight * data[pos_x + 1];
+              gx_b += weight * data[pos_x + 2];
+              weights += weight;
+            }
+          }
+          data2[x2] = gx_r / weights;
+          data2[x2 + 1] = gx_g / weights;
+          data2[x2 + 2] = gx_b / weights;
+          data2[x2 + 3] = gx_a / weights_alpha;
+        }
+      }
+
+
+      ctx2.putImageData(img2, 0, 0);
+    }
+  </script>
+</body>
+
+</html>
